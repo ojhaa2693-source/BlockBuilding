@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Block Building: Only One Block Survive</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87ceeb;font-family:system-ui,Arial;color:#fff;touch-action:none}
+#game{position:fixed;inset:0}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.panel{background:#14202dcc;border:1px solid #ffffff40;border-radius:12px;padding:8px 10px;font-size:12px;line-height:1.4;text-shadow:0 1px 2px #000}
+#title{font-weight:800;font-size:13px;max-width:60vw}
+#stats{text-align:right}
+button,select{border:1px solid #ffffff55;border-radius:10px;background:#172536eF;color:white;padding:10px 12px;font-weight:700;font-size:13px}
+#actions{position:fixed;right:12px;bottom:18px;display:grid;grid-template-columns:repeat(2,72px);gap:8px}
+#actions button{height:54px}
+#leftControls{position:fixed;left:14px;bottom:22px;display:flex;gap:8px;align-items:end}
+#stick{width:116px;height:116px;border-radius:50%;background:#17253666;border:2px solid #ffffff77;position:relative}
+#knob{width:44px;height:44px;border-radius:50%;background:#ffffffbb;position:absolute;left:34px;top:34px}
+#jump{height:58px;min-width:72px}
+#toolbar{position:fixed;left:50%;transform:translateX(-50%);bottom:145px;display:flex;gap:5px;max-width:95vw;overflow-x:auto}
+.slot{min-width:43px;height:43px;padding:4px;border:2px solid #ffffff77;background:#172536bb;border-radius:8px;font-size:10px}
+.slot.active{border:3px solid #ffe66d}
+#message{position:fixed;left:50%;top:72px;transform:translateX(-50%);background:#172536dd;padding:8px 12px;border-radius:10px;font-size:12px;text-align:center;max-width:90vw}
+#menu{position:fixed;inset:0;background:#071321cc;display:flex;align-items:center;justify-content:center;padding:20px}
+#menuCard{width:min(420px,100%);background:#182b40;border:1px solid #ffffff44;border-radius:18px;padding:20px;text-align:center}
+#menuCard h1{font-size:22px;margin:0 0 8px}
+#menuCard p{font-size:13px;line-height:1.5;color:#dce8f5}
+#menuCard button{margin:5px}
+.hidden{display:none!important}
+#look{position:fixed;inset:0 0 35% 30%;pointer-events:auto}
+@media(max-height:520px){#stick{width:88px;height:88px}#knob{left:24px;top:24px}#toolbar{bottom:112px}#actions{bottom:10px}#leftControls{bottom:10px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div class="panel"><div id="title">🧱 BLOCK BUILDING</div><div>Only One Block Survive</div><div id="modeLabel">Creative Mode</div></div>
+ <div class="panel" id="stats">ब्लॉक: <span id="count">∞</span><br>ऊँचाई: <span id="height">0</span></div>
+</div>
+<div id="message">चलने के लिए बायाँ कंट्रोल खिसकाएँ • देखने के लिए स्क्रीन पर उँगली घुमाएँ</div>
+<div id="look"></div>
+<div id="leftControls"><div id="stick"><div id="knob"></div></div><button id="jump">⬆ कूदो</button></div>
+<div id="toolbar">
+ <button class="slot active" data-type="grass">🌱<br>घास</button>
+ <button class="slot" data-type="dirt">🟫<br>मिट्टी</button>
+ <button class="slot" data-type="stone">⬜<br>पत्थर</button>
+ <button class="slot" data-type="wood">🪵<br>लकड़ी</button>
+ <button class="slot" data-type="brick">🧱<br>ईंट</button>
+</div>
+<div id="actions">
+ <button id="place">＋ ब्लॉक</button><button id="break">− तोड़ो</button>
+ <button id="toggle">मोड बदलें</button><button id="reset">रीसेट</button>
+</div>
+<div id="menu">
+ <div id="menuCard">
+  <h1>🧱 Block Building</h1>
+  <p><b>Only One Block Survive</b><br>तुम एक छोटे से घास वाले ब्लॉक से शुरुआत करोगे। ब्लॉक लगाओ, तोड़ो और अपनी दुनिया बनाओ।</p>
+  <button id="creativeStart">Creative शुरू करें</button>
+  <button id="survivalStart">Survival शुरू करें</button>
+  <p>यह शुरुआती प्रोटोटाइप है। खेलने के लिए इंटरनेट कनेक्शन चाहिए।</p>
+ </div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const root=document.getElementById('game');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x8fd3ff); scene.fog=new THREE.Fog(0x8fd3ff,18,55);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,100); camera.rotation.order='YXZ';
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x71845a,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.2); sun.position.set(8,15,7); sun.castShadow=true; scene.add(sun);
+const mats={
+ grass:[0x59a83b,0x80532f],dirt:[0x80532f],stone:[0x92999e],wood:[0x986333],brick:[0xa94d3b]
+};
+const blocks=new Map(), geo=new THREE.BoxGeometry(1,1,1);
+const key=(x,y,z)=>`${x},${y},${z}`;
+let selected='grass',mode='creative',yaw=0,pitch=-.18,px=.5,py=2.2,pz=3.5,vy=0,onGround=false;
+let moveX=0,moveY=0,lookTouch=null,lastX=0,lastY=0,started=false;
+const resources={grass:20,dirt:20,stone:20,wood:20,brick:20};
+function material(type){const c=mats[type][0];return new THREE.MeshLambertMaterial({color:c});}
+function addBlock(x,y,z,type,save=true){
+ const k=key(x,y,z); if(blocks.has(k))return false;
+ const mesh=new THREE.Mesh(geo,material(type));mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData={x,y,z,type};scene.add(mesh);blocks.set(k,mesh);
+ if(save&&mode==='survival')resources[type]=Math.max(0,(resources[type]||0)-1);
+ updateHud();return true;
+}
+function removeBlock(x,y,z){
+ const k=key(x,y,z),m=blocks.get(k);if(!m)return false;
+ scene.remove(m);blocks.delete(k);if(mode==='survival')resources[m.userData.type]=(resources[m.userData.type]||0)+1;updateHud();return true;
+}
+function clearWorld(){for(const m of blocks.values())scene.remove(m);blocks.clear();}
+function buildIsland(){
+ clearWorld();
+ // The one starting block and a small safe platform around it.
+ addBlock(0,0,0,'grass',false);
+ [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[1,0,1],[-1,0,1],[1,0,-1],[-1,0,-1]].forEach(([x,y,z])=>addBlock(x,y,z,'grass',false));
+ addBlock(0,-1,0,'dirt',false);
+ px=.5;py=2.2;pz=3.5;vy=0;yaw=0;pitch=-.18;
+}
+function updateHud(){document.getElementById('count').textContent=mode==='creative'?'∞':Object.values(resources).reduce((a,b)=>a+b,0);document.getElementById('height').textContent=Math.max(0,Math.floor(py-1));}
+function setMode(m){mode=m;document.getElementById('modeLabel').textContent=m==='creative'?'Creative Mode':'Survival Mode';document.getElementById('message').textContent=m==='creative'?'Creative: जितने चाहो ब्लॉक लगाओ।':'Survival: ब्लॉक सीमित हैं; तोड़कर संसाधन पाओ।';updateHud();}
+function start(m){setMode(m);started=true;document.getElementById('menu').classList.add('hidden');}
+buildIsland();camera.position.set(px,py,pz);
+function targetBlock(){
+ camera.rotation.set(pitch,yaw,0);const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);
+ const hits=ray.intersectObjects([...blocks.values()],false);return hits.length&&hits[0].distance<6?hits[0]:null;
+}
+function place(){
+ const hit=targetBlock();if(!hit){say('पहले किसी ब्लॉक की तरफ देखो');return}
+ const n=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+ const p=hit.object.position.clone().add(n);const x=Math.round(p.x),y=Math.round(p.y),z=Math.round(p.z);
+ if(mode==='survival'&&(resources[selected]||0)<=0){say('इस ब्लॉक का स्टॉक खत्म है');return}
+ if(Math.abs(x-px)<.8&&Math.abs(z-pz)<.8&&Math.abs(y-(py-0.8))<1.5){say('अपने ऊपर ब्लॉक नहीं लगा सकते');return}
+ if(!addBlock(x,y,z,selected,false)){say('यहाँ पहले से ब्लॉक है');return}
+ if(mode==='survival')resources[selected]--;updateHud();
+}
+function breakBlock(){const hit=targetBlock();if(!hit){say('तोड़ने के लिए ब्लॉक की तरफ देखो');return}const p=hit.object.position; if(Math.abs(p.x)<1.1&&p.y===0&&Math.abs(p.z)<1.1){say('शुरुआती प्लेटफॉर्म का यह ब्लॉक सुरक्षित है');return}removeBlock(p.x,p.y,p.z);}
+let msgTimer;function say(t){const e=document.getElementById('message');e.textContent=t;clearTimeout(msgTimer);msgTimer=setTimeout(()=>e.textContent='चलने के लिए बायाँ कंट्रोल खिसकाएँ • देखने के लिए स्क्रीन पर उँगली घुमाएँ',2200)}
+document.getElementById('place').onclick=place;document.getElementById('break').onclick=breakBlock;
+document.getElementById('toggle').onclick=()=>setMode(mode==='creative'?'survival':'creative');
+document.getElementById('reset').onclick=()=>{buildIsland();say('दुनिया रीसेट हो गई');};
+document.getElementById('creativeStart').onclick=()=>start('creative');document.getElementById('survivalStart').onclick=()=>start('survival');
+document.querySelectorAll('.slot').forEach(b=>b.onclick=()=>{selected=b.dataset.type;document.querySelectorAll('.slot').forEach(s=>s.classList.toggle('active',s===b));});
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');let stickId=null;
+function stickMove(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const d=Math.hypot(dx,dy),max=36;if(d>max){dx*=max/d;dy*=max/d}knob.style.left=(r.width/2-22+dx)+'px';knob.style.top=(r.height/2-22+dy)+'px';moveX=dx/max;moveY=dy/max;}
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);stickMove(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e)});
+function stopStick(){stickId=null;moveX=moveY=0;knob.style.left='34px';knob.style.top='34px'}
+stick.addEventListener('pointerup',stopStick);stick.addEventListener('pointercancel',stopStick);
+document.getElementById('jump').onclick=()=>{if(onGround)vy=6.5};
+const look=document.getElementById('look');look.addEventListener('pointerdown',e=>{lookTouch=e.pointerId;lastX=e.clientX;lastY=e.clientY;look.setPointerCapture(lookTouch)});
+look.addEventListener('pointermove',e=>{if(e.pointerId!==lookTouch)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.005;pitch=Math.max(-1.35,Math.min(1.35,pitch-dy*.004)});
+look.addEventListener('pointerup',()=>lookTouch=null);look.addEventListener('pointercancel',()=>lookTouch=null);
+const clock=new THREE.Clock();
+function update(dt){
+ camera.rotation.set(pitch,yaw,0);
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+ const dir=forward.multiplyScalar(-moveY).add(right.multiplyScalar(moveX));if(dir.length()>1)dir.normalize();
+ const speed=mode==='survival'?3.3:4.2;px+=dir.x*speed*dt;pz+=dir.z*speed*dt;
+ vy-=16*dt;py+=vy*dt;onGround=false;
+ // Simple voxel collision: stand on the highest block directly below player.
+ let floor=-100;
+ for(const b of blocks.values()){const p=b.position;if(Math.abs(px-p.x)<.38&&Math.abs(pz-p.z)<.38&&p.y+0.5<=py-.65&&p.y+.5>floor)floor=p.y+.5;}
+ if(py-1.55<floor){py=floor+1.55;vy=0;onGround=true;}
+ if(py< -12){px=.5;py=3;pz=3.5;vy=0;say('तुम नीचे गिर गए — शुरुआती ब्लॉक पर वापस आए');}
+ camera.position.set(px,py,pz);
+}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started)update(dt);renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
